@@ -280,17 +280,6 @@ practical insight into the trade-offs and limits of each approach.
 
 ---
 
-## 9. Future Work
-
-- Higher-torque, lower-latency motor drivers to widen control bandwidth.
-- Lower the centre of mass to improve stability margins.
-- Full model-based LQR design with numerically computed gains from measured
-  $(M, m, l, I)$.
-- A state observer / Kalman filter for advanced estimation.
-- Completion of the LabVIEW VIs and the Arduino serial-bridge firmware.
-
----
-
 ## Repository Structure
 
 ```
