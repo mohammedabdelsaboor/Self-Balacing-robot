@@ -263,10 +263,15 @@ builds, and the LQR gains are documented in **[docs/tuning.md](docs/tuning.md)**
 > be added here to complete the experimental record; the measured $K_u$ and
 > $T_u$ fields are left to be filled in [docs/tuning.md](docs/tuning.md)._
 
-Demonstration videos: **[media/](media)** —
-[Demo 1](media/IMG_4845.mov), [Demo 2](media/IMG_4846.mov).
-(GitHub streams these on open; for an inline preview, drag a clip into the web
-editor and paste the generated `user-attachments` link.)
+**Demonstration videos** (also in [media/](media)):
+
+https://github.com/mohammedabdelsaboor/Self-Balacing-robot/raw/main/media/IMG_4845.mov
+
+https://github.com/mohammedabdelsaboor/Self-Balacing-robot/raw/main/media/IMG_4846.mov
+
+> If a clip does not render inline in your browser, open it from
+> [media/](media). For a guaranteed auto-playing preview, drag the clip into the
+> GitHub web editor and paste the generated `user-attachments` link here.
 
 ---
 
