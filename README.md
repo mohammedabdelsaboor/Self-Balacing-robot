@@ -10,10 +10,6 @@ comparing **stepper vs DC** actuation, **PID vs LQR** control, and **on-board
   <img src="https://github.com/user-attachments/assets/0f9456c4-af40-45c2-a49a-6bac624c76b0" width="45%" />
   <img src="https://github.com/user-attachments/assets/b35528be-25dc-4952-9109-12a4ea6aa7e9" width="45%" />
 </p>
-<p align="center">
-  <b>Left:</b> Arduino + Stepper Motors &nbsp;&nbsp;|&nbsp;&nbsp;
-  <b>Right:</b> LabVIEW + DC Motors
-</p>
 
 ---
 
