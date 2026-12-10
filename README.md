@@ -1,10 +1,11 @@
-# Design and Comparative Control of a Two-Wheeled Self-Balancing Robot
+# Two-Wheeled Self-Balancing Robot
 
-**Author:** Mohammed Abdelsabour
+**Mohammed Abdelsabour**
 
-A study of real-time stabilization of a two-wheeled inverted-pendulum robot,
-comparing **stepper vs DC** actuation, **PID vs LQR** control, and **on-board
-(Arduino) vs host-side (LabVIEW)** architectures on a common mechanical platform.
+This is a two-wheeled robot that keeps itself upright. It is the classic
+inverted-pendulum problem, and I used it to compare a few design choices on one
+chassis: stepper motors against DC motors, a PID controller against an LQR, and
+running the control loop on the Arduino against running it off-board in LabVIEW.
 
 <p align="center">
   <img src="https://github.com/user-attachments/assets/0f9456c4-af40-45c2-a49a-6bac624c76b0" width="45%" />
@@ -15,27 +16,20 @@ comparing **stepper vs DC** actuation, **PID vs LQR** control, and **on-board
 
 ## Abstract
 
-This project addresses the real-time stabilization of a two-wheeled
-self-balancing robot, a classic example of an underactuated, inherently
-unstable, nonlinear system modelled as an inverted pendulum on a mobile base.
-Orientation is estimated from an **MPU6050** inertial measurement unit whose
-on-board **Digital Motion Processor (DMP)** performs sensor fusion, yielding a
-low-noise, drift-reduced pitch angle. Four firmware variants are developed to
-isolate the effect of design choices on closed-loop performance: (i) an Arduino
-proportional–derivative (PD) controller driving stepper motors, (ii) an Arduino
-proportional–integral–derivative (PID) controller driving DC motors and tuned by
-the Ziegler–Nichols method, (iii) a teleoperable PD-dominant DC variant, and
-(iv) an ESP32 **linear–quadratic regulator (LQR)** using full state feedback
-with wheel-encoder velocity estimation. A host-side LabVIEW implementation
-communicating over VISA serial is also provided for rapid controller
-prototyping. The study shows that the DMP markedly improves angle stability,
-that stepper actuation simplifies tuning while DC actuation exposes practical
-nonlinearities, and that overall performance is bounded by mechanical design
-(centre-of-mass height, actuator torque and delay) as much as by the control
-law.
-
-**Keywords:** inverted pendulum, self-balancing robot, PID control, LQR,
-state feedback, sensor fusion, MPU6050 DMP, Ziegler–Nichols, embedded control.
+The robot balances by measuring how far it is tilting and driving the wheels to
+push back. Tilt comes from an **MPU6050** IMU, whose built-in **Digital Motion
+Processor (DMP)** fuses the accelerometer and gyroscope and hands back a clean
+pitch angle, so the microcontroller does not have to filter the raw data itself.
+I wrote four firmware versions so each design choice could be looked at on its
+own: an Arduino PD controller with stepper motors, an Arduino PID with DC motors
+(tuned by Ziegler–Nichols), a DC version that also takes steering commands over
+serial, and an ESP32 LQR that uses full state feedback with wheel encoders for
+speed. There is also a LabVIEW version that talks to the Arduino over VISA
+serial, which made it quick to try gains without reflashing. The short version
+of what I found: the DMP makes a big difference to how steady the angle reading
+is, steppers are much easier to tune than DC motors, and in the end the
+mechanical build (how high the mass sits, how much torque the motors have) limits
+balance as much as the control law does.
 
 ---
 
@@ -61,19 +55,17 @@ state feedback, sensor fusion, MPU6050 DMP, Ziegler–Nichols, embedded control.
 
 ## 1. Introduction
 
-A two-wheeled self-balancing robot is an underactuated mechatronic system: it
-has more degrees of freedom (tilt and translation) than independent control
-inputs (wheel torque). Left uncontrolled it is unstable — any deviation from the
-upright equilibrium grows — so continuous feedback is required to hold balance.
-The problem is a standard benchmark in control education because it couples
-nonlinear dynamics, state estimation from noisy sensors, actuator limitations
-and real-time implementation.
+A balancing robot has two wheels on a single axle and a body that wants to fall
+over. It is underactuated: there are more things that can move (tilt and
+position) than there are motors to move them. On its own the upright position is
+unstable, so any small lean keeps growing until it tips. The only way to keep it
+up is to measure the lean many times a second and react to it.
 
-This repository documents the complete design: the dynamic model (§2), the
-control laws (§3), the hardware realization (§4), the software architecture (§5),
-the experimental tuning methodology (§6), and the observed behaviour (§7). Four
-firmware variants and one LabVIEW variant allow direct comparison of actuation
-and control strategies on the same chassis.
+That is what makes it a good project. You end up touching the dynamics, the
+sensor and its noise, the limits of the motors, and the timing of the control
+loop all at once. The sections below walk through the model (§2), the control
+laws (§3), the hardware (§4), the code (§5), how I tuned it (§6), and what
+actually happened (§7).
 
 ---
 
@@ -81,9 +73,9 @@ and control strategies on the same chassis.
 
 ### 2.1 Equations of motion
 
-Treating the chassis as an inverted pendulum of mass $m$ with centre of mass at
-distance $l$ above the wheel axis, and the wheel/base assembly as a cart of mass
-$M$ driven by a horizontal force $F$, the nonlinear equations of motion are
+Model the body as an inverted pendulum of mass $m$ with its centre of mass a
+distance $l$ above the wheel axis, sitting on a base of mass $M$ that a
+horizontal force $F$ pushes along the ground. The equations of motion are
 
 $$(M+m)\,\ddot{x} + m l\,\ddot\theta\cos\theta - m l\,\dot\theta^{2}\sin\theta = F$$
 
@@ -91,10 +83,9 @@ $$(I + m l^{2})\,\ddot\theta + m l\,\ddot{x}\cos\theta - m g l\,\sin\theta = 0$$
 
 ### 2.2 Linearization
 
-For balancing, the robot operates near the upright equilibrium
-$\theta \approx 0$. Applying the small-angle approximations
-$\sin\theta \approx \theta$, $\cos\theta \approx 1$ and neglecting the
-second-order term $\dot\theta^{2}\theta$ gives the linear model
+While it is balancing, the robot only ever sits near upright, so $\theta$ stays
+small. Using $\sin\theta \approx \theta$, $\cos\theta \approx 1$ and dropping the
+tiny $\dot\theta^{2}\theta$ term leaves a linear model:
 
 $$(M+m)\,\ddot{x} + m l\,\ddot\theta = F$$
 
@@ -102,73 +93,71 @@ $$(I + m l^{2})\,\ddot\theta + m l\,\ddot{x} - m g l\,\theta = 0$$
 
 ### 2.3 State-space representation
 
-Choosing the state $\mathbf{x} = \begin{bmatrix} x & \dot{x} & \theta & \dot\theta \end{bmatrix}^{\top}$
-and input $u = F$, the linearized dynamics take the standard form
+Take the state as $\mathbf{x} = \begin{bmatrix} x & \dot{x} & \theta & \dot\theta \end{bmatrix}^{\top}$
+with input $u = F$. The linear model becomes
 
-$$\dot{\mathbf{x}} = \mathbf{A}\mathbf{x} + \mathbf{B}u, \qquad y = \mathbf{C}\mathbf{x}$$
+$$\dot{\mathbf{x}} = \mathbf{A}\mathbf{x} + \mathbf{B}u, \qquad y = \mathbf{C}\mathbf{x}.$$
 
-The pair $(\mathbf{A},\mathbf{B})$ is controllable, which guarantees that a
-state-feedback law can place the closed-loop poles in the left half-plane and
-stabilize the upright equilibrium. The numerical entries of $\mathbf{A}$ and
-$\mathbf{B}$ follow from the measured physical parameters $(M, m, l, I)$; the
-ESP32 build (§3.3) uses the reduced state
+$(\mathbf{A},\mathbf{B})$ is controllable, which is the formal reason a
+state-feedback law can pull the unstable pole back into the stable region and
+hold the robot up. The actual numbers in $\mathbf{A}$ and $\mathbf{B}$ depend on
+the measured $(M, m, l, I)$. The ESP32 build (§3.3) drops wheel position and
+works with the reduced state
 $\begin{bmatrix}\theta & \dot\theta & \dot{x}_\text{wheel}\end{bmatrix}^{\top}$,
-since wheel position is not regulated.
+since nothing is trying to hold it at a fixed spot on the floor.
 
 ---
 
 ## 3. Control Design
 
-### 3.1 Orientation estimation
+### 3.1 Getting the angle
 
-The controllers act on the pitch angle $\theta$. Two estimators are used:
+Every controller works from the pitch angle $\theta$. I get it two ways:
 
-- **MPU6050 DMP** (Builds 2–4): the IMU's Digital Motion Processor fuses the
-  accelerometer and gyroscope internally and outputs a quaternion, from which
-  pitch is extracted. This provides a filtered, drift-reduced angle with minimal
-  CPU load.
-- **Complementary filter** (Build 1): a lightweight fusion of the integrated
-  gyro rate and the accelerometer tilt,
+- **MPU6050 DMP** (Builds 2–4). The IMU fuses its own accelerometer and
+  gyroscope and outputs a quaternion, and I read pitch out of that. It is clean,
+  it does not drift much, and it barely costs any CPU time.
+- **Complementary filter** (Build 1). A simple blend of the integrated gyro rate
+  and the accelerometer tilt:
 
 $$\theta_k = \alpha\left(\theta_{k-1} + \dot\theta_\text{gyro}\,\Delta t\right) + (1-\alpha)\,\theta_\text{acc}, \qquad \alpha = 0.98.$$
 
 ### 3.2 PID control
 
-The Arduino DC builds use a discrete PID law in parallel (ideal) form,
+The DC builds run a standard PID on the angle error $e = \theta_\text{ref} - \theta$:
 
-$$u(t) = K_p\,e(t) + K_i\!\int_0^t e(\tau)\,d\tau + K_d\,\frac{de(t)}{dt}, \qquad e = \theta_\text{ref} - \theta,$$
+$$u(t) = K_p\,e(t) + K_i\!\int_0^t e(\tau)\,d\tau + K_d\,\frac{de(t)}{dt},$$
 
-executed at a fixed 10 ms sample period with the output saturated to the motor
-PWM range $[-255, 255]$. The proportional term supplies restoring effort
-proportional to tilt, the derivative term adds damping, and the integral term
-removes steady-state lean from mechanical asymmetry. Gains were obtained by the
-Ziegler–Nichols method (§6).
+on a fixed 10 ms tick, with the output clamped to the PWM range $[-255, 255]$.
+The $K_p$ term pushes back harder the more it leans, $K_d$ damps the motion so it
+does not overshoot, and $K_i$ cleans up the slow lean that comes from the robot
+not being perfectly symmetric. I set the gains with Ziegler–Nichols (§6).
 
 ### 3.3 LQR state feedback
 
-The ESP32 build implements an optimal regulator that minimizes the quadratic
-cost
+The ESP32 build uses an LQR instead. Rather than tune three terms by feel, you
+pick a cost that trades off how much you care about the state staying small
+against how much control effort you are willing to spend,
 
 $$J = \int_0^{\infty}\!\left(\mathbf{x}^{\top}\mathbf{Q}\,\mathbf{x} + u^{\top}\mathbf{R}\,u\right)dt,$$
 
-for which the optimal control is the linear state feedback
+and the optimal controller is a straight state feedback,
 
 $$u = -\mathbf{K}\mathbf{x}, \qquad \mathbf{K} = \mathbf{R}^{-1}\mathbf{B}^{\top}\mathbf{P},$$
 
-where $\mathbf{P}$ is the symmetric positive-definite solution of the algebraic
-Riccati equation
+where $\mathbf{P}$ solves the algebraic Riccati equation
 
 $$\mathbf{A}^{\top}\mathbf{P} + \mathbf{P}\mathbf{A} - \mathbf{P}\mathbf{B}\mathbf{R}^{-1}\mathbf{B}^{\top}\mathbf{P} + \mathbf{Q} = \mathbf{0}.$$
 
-With the reduced state
+On the robot, with the reduced state
 $\mathbf{x} = \begin{bmatrix}\theta & \dot\theta & \dot{x}_\text{wheel}\end{bmatrix}^{\top}$,
-the deployed control law is
+that comes out as
 
-$$u = -\left(K_\theta\,\theta + K_{\dot\theta}\,\dot\theta + K_{\dot x}\,\dot{x}_\text{wheel}\right),$$
+$$u = -\left(K_\theta\,\theta + K_{\dot\theta}\,\dot\theta + K_{\dot x}\,\dot{x}_\text{wheel}\right).$$
 
-with tilt and tilt-rate from the DMP and wheel velocity from the quadrature
-encoders (1320 ticks/rev, low-pass filtered). A $\pm 35^\circ$ tilt cutoff acts
-as a safety limit.
+Angle and angle rate come from the DMP; wheel speed comes from the quadrature
+encoders (1320 ticks/rev, then low-pass filtered). If the tilt ever passes
+$\pm 35^\circ$ the motors cut out, as a safety stop.
 
 ---
 
@@ -192,16 +181,16 @@ flowchart LR
 | Quadrature encoders (×2) | Wheel velocity (LQR build) |
 | Li-ion battery pack | Power |
 
-Complete pin-by-pin wiring tables and the bill of materials are in
-**[docs/hardware.md](docs/hardware.md)**.
+Every pin, for every build, is listed in **[docs/hardware.md](docs/hardware.md)**
+along with the full parts list.
 
 ---
 
 ## 5. Software Architecture
 
-The firmware is organized as a **PlatformIO** project; each variant is a
-separate build environment sharing the vendored libraries in `lib/`
-(`I2Cdev`, `MPU6050` with MotionApps/DMP, `PID_v1`, `LMotorController`).
+The firmware is a **PlatformIO** project. Each version is its own build
+environment, and they all share the libraries in `lib/` (`I2Cdev`, `MPU6050`
+with the DMP/MotionApps header, `PID_v1`, `LMotorController`).
 
 | Build | Environment | File | MCU | Actuator | Controller | Gains |
 |-------|-------------|------|-----|----------|-----------|-------|
@@ -221,43 +210,44 @@ pio run -e uno -t upload     # upload
 pio device monitor           # serial monitor
 ```
 
-`AccelStepper` (Build 1) is fetched automatically; the ESP32 build is pinned to
-`espressif32@6.9.0` (Arduino-ESP32 core 2.x) for the legacy LEDC PWM API.
+`AccelStepper` (Build 1) is pulled in automatically. The ESP32 build is pinned to
+`espressif32@6.9.0` (Arduino-ESP32 core 2.x) because `LQR.cpp` uses the older
+LEDC PWM calls that core 3.x dropped.
 
-A host-side **LabVIEW + VISA** implementation, in which the Arduino is a
-sensor/actuator bridge, is provided in **[labview/](labview)**.
+The LabVIEW version, where the Arduino is only a sensor/motor bridge over VISA
+serial, lives in **[labview/](labview)**.
 
 ---
 
-## 6. Experimental Methodology
+## 6. How I Tuned It
 
-The primary DC balancing loop (Build 2) was tuned with the **Ziegler–Nichols
-closed-loop (ultimate-gain) method**: with $K_i = K_d = 0$, $K_p$ is raised
-until sustained oscillation at the ultimate gain $K_u$ and period $T_u$, after
-which the classical rules $K_p = 0.6K_u$, $T_i = 0.5T_u$, $T_d = 0.125T_u$ give
-the starting gains, which are then refined on the robot. The full procedure,
-the conversion to the library's parallel-gain form, the deployed gains for all
-builds, and the LQR gains are documented in **[docs/tuning.md](docs/tuning.md)**.
+Build 2 (the DC PID) was tuned with the **Ziegler–Nichols** closed-loop method.
+You start with $K_i$ and $K_d$ at zero, raise $K_p$ until the robot rocks back
+and forth at a steady amplitude, and note that gain ($K_u$) and the period of
+the rocking ($T_u$). The Z–N rules ($K_p = 0.6K_u$, $T_i = 0.5T_u$,
+$T_d = 0.125T_u$) give a starting point, and then I nudged the gains on the real
+robot from there. The full working, including how those convert to the library's
+gains and the numbers for every build, is in **[docs/tuning.md](docs/tuning.md)**.
 
 ---
 
 ## 7. Results and Discussion
 
-- **Sensor fusion.** The MPU6050 DMP produced a substantially more stable angle
-  estimate than a raw software filter, directly easing controller tuning.
-- **Actuation.** Stepper motors gave deterministic, repeatable motion and the
-  simplest tuning; DC motors introduced nonlinearity, actuator delay and torque
-  limits that measurably degraded balance quality.
-- **Control law.** PID was sufficient for upright regulation; LQR state feedback
-  gave coordinated use of angle, angular-rate and wheel-velocity information,
-  with explicit damping of wheel drift.
-- **Mechanical design.** Increasing the centre-of-mass height sharply reduced
-  stability margins — performance was bounded by hardware (torque, bandwidth,
-  geometry) at least as much as by the controller.
+- **The DMP angle.** Switching from a raw software filter to the DMP made the
+  angle much steadier, which was what made the gains findable at all.
+- **Steppers vs DC.** The steppers moved exactly as told and were easy to tune.
+  The DC motors brought in backlash, lag and a torque ceiling, and the balance
+  quality dropped off because of it.
+- **PID vs LQR.** PID was enough to keep it upright. The LQR used the angle,
+  angle rate and wheel speed together, which let it damp the slow forward/back
+  drift that PID alone kept fighting.
+- **Where it broke down.** Raising the centre of mass cut the stability margin
+  fast. More often than not the limit was the hardware (torque, response speed,
+  geometry), not the controller.
 
-> _Quantitative results (step response, settling time, oscillation traces) can
-> be added here to complete the experimental record; the measured $K_u$ and
-> $T_u$ fields are left to be filled in [docs/tuning.md](docs/tuning.md)._
+> _I still want to add real measurements here (a step response, settling time, a
+> plot of the oscillation), and the measured $K_u$ / $T_u$ in
+> [docs/tuning.md](docs/tuning.md)._
 
 **Demonstration videos** (also in [media/](media)):
 
@@ -265,19 +255,19 @@ https://github.com/mohammedabdelsaboor/Self-Balacing-robot/raw/main/media/IMG_48
 
 https://github.com/mohammedabdelsaboor/Self-Balacing-robot/raw/main/media/IMG_4846.mov
 
-> If a clip does not render inline in your browser, open it from
-> [media/](media). For a guaranteed auto-playing preview, drag the clip into the
-> GitHub web editor and paste the generated `user-attachments` link here.
+> If a clip does not play inline, open it from [media/](media). To force an
+> auto-playing preview, drag the file into the GitHub web editor and paste the
+> `user-attachments` link it generates.
 
 ---
 
 ## 8. Conclusion
 
-Stable balancing of a two-wheeled robot is a combined challenge of sensor
-fusion, control design, actuator selection, mechanical configuration and
-real-time software. The MPU6050 DMP enabled reliable orientation estimation,
-and the comparison between stepper/DC actuation and PID/LQR control provided
-practical insight into the trade-offs and limits of each approach.
+Keeping a two-wheeled robot upright turned out to be a bit of everything: a
+decent angle reading, a controller that reacts fast enough, motors that can
+actually deliver, and a frame that is not working against you. The MPU6050 DMP
+took care of the sensing, and building the same robot four ways made the
+stepper/DC and PID/LQR trade-offs concrete instead of theoretical.
 
 ---
 
@@ -286,11 +276,11 @@ practical insight into the trade-offs and limits of each approach.
 ```
 README.md                 This document
 platformio.ini            PlatformIO build environments
-src/                      Firmware variants (Builds 1–4)
-lib/                      Vendored libraries (I2Cdev, MPU6050, PID_v1, LMotorController)
-labview/                  LabVIEW + VISA implementation
+src/                      Firmware versions (Builds 1–4)
+lib/                      Bundled libraries (I2Cdev, MPU6050, PID_v1, LMotorController)
+labview/                  LabVIEW + VISA version
 docs/hardware.md          Wiring tables + block diagram
-docs/tuning.md            Tuning methodology + deployed gains
+docs/tuning.md            Tuning method + the gains I used
 media/                    Demonstration videos
 ```
 
