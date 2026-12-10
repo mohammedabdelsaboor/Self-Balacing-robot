@@ -8,9 +8,9 @@ Arduino acts purely as a sensor/actuator interface: it reads the **MPU6050**
 via the **DMP**, streams the processed pitch angle to LabVIEW over **VISA
 serial**, and drives the motors from the commands LabVIEW sends back.
 
-> For the project overview, schematics and demo videos see the **`main`**
+> For the project overview, schematics and demo videos see the **`overview`**
 > branch. For the pure-Arduino (stepper/DC/LQR) implementations see the
-> **`arduino`** branch.
+> **`main`** branch.
 
 ---
 
@@ -49,4 +49,4 @@ MPU6050 ──DMP──> Arduino ──VISA serial──> LabVIEW (PID + visuali
 - A USB serial connection between the PC (LabVIEW) and the Arduino.
 
 > **Note:** The LabVIEW implementation targets **DC motors only**. Stepper
-> motors are used exclusively in the `arduino` branch.
+> motors are used exclusively in the `main` (Arduino) branch.
