@@ -5,7 +5,7 @@ self-balancing robot, built as a **PlatformIO** project. Orientation comes from
 the **MPU6050 Digital Motion Processor (DMP)** and balance is held by a
 **PID** or **LQR** feedback controller.
 
-> For the project overview, schematics and demo videos see the **`main`**
+> For the project overview, schematics and demo videos see the **`overview`**
 > branch. For the LabVIEW + VISA implementation see the **`labview`** branch.
 
 ---
@@ -75,4 +75,4 @@ pio device monitor           # open the serial monitor
 | L298N + DC gear motors (×2) | DC configuration |
 | Li-ion battery pack | Power |
 
-Wiring/schematics are on the **`main`** branch under `docs/`.
+Wiring/schematics are on the **`overview`** branch under `docs/`.
