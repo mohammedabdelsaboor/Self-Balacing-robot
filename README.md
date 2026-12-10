@@ -1,43 +1,67 @@
-# Self-Balancing Robot — Arduino IDE Version
+# Self-Balancing Robot — Arduino / PlatformIO Version
 
-This branch contains the **Arduino-based implementations** of the two-wheeled
-self-balancing robot. Everything here runs entirely on the microcontroller
-(C++ in the Arduino IDE) with orientation estimation handled by the
-**MPU6050 Digital Motion Processor (DMP)** and a **PID**/**LQR** feedback
-controller.
+This branch contains the **microcontroller implementations** of the two-wheeled
+self-balancing robot, built as a **PlatformIO** project. Orientation comes from
+the **MPU6050 Digital Motion Processor (DMP)** and balance is held by a
+**PID** or **LQR** feedback controller.
 
 > For the project overview, schematics and demo videos see the **`main`**
 > branch. For the LabVIEW + VISA implementation see the **`labview`** branch.
 
 ---
 
-## Sketches
+## Layout
 
-Each sketch lives in its own folder so it opens directly in the Arduino IDE.
+```
+platformio.ini        ← build environments (one per program)
+lib/                  ← shared libraries (vendored)
+  I2Cdev/
+  MPU6050/            MPU6050 + MotionApps20 (DMP) + helper_3dmath
+  PID_v1/
+  LMotorController/
+src/                  ← the programs (one setup()/loop() each)
+  selfbalancing_dc.cpp
+  Selfbalancing.cpp
+  pid_control_commands.cpp
+  LQR.cpp
+```
 
-| Folder | Sketch | Actuator | Controller | Notes |
-|--------|--------|----------|------------|-------|
-| [`Selfbalancing/`](Selfbalancing) | `Selfbalancing.ino` | NEMA 17 stepper (×2) via DRV8825 | PID | Uses the `AccelStepper` library; deterministic low-speed motion. |
-| [`selfbalancing_dc/`](selfbalancing_dc) | `selfbalancing_dc.ino` | DC gear motors via L298N | PID | PWM balance loop driven by the DMP pitch angle. |
-| [`pid_control_commands/`](pid_control_commands) | `pid_control_commands.ino` | DC gear motors via L298N | PID | DC version with serial command handling. |
-| [`LQR/`](LQR) | `LQR.ino` | DC gear motors via L298N | LQR (state feedback) | Targets an **ESP32** (240 MHz) for the heavier state-feedback math. |
+Libraries are separated from application code: everything in `lib/` is a
+dependency, everything in `src/` is robot logic.
 
 ---
 
-## Required Libraries
+## Build environments
 
-The custom/reference libraries needed to compile the DC and PID sketches are
-bundled in [`libraries/arduino-self-balancing-robot-master.zip`](libraries):
+Each sketch is its own program, so every PlatformIO environment builds exactly
+one file from `src/`.
 
-- `I2Cdev`
-- `MPU6050` (with `MPU6050_6Axis_MotionApps20`)
-- `PID_v1`
-- `LMotorController`
+| Environment | Source | Board | Actuator | Controller |
+|-------------|--------|-------|----------|------------|
+| `uno` (default) | `selfbalancing_dc.cpp` | Arduino Uno | DC motors / L298N | PID |
+| `uno_stepper` | `Selfbalancing.cpp` | Arduino Uno | NEMA 17 / DRV8825 | PID (+ AccelStepper) |
+| `uno_cmd` | `pid_control_commands.cpp` | Arduino Uno | DC motors / L298N | PID + serial commands |
+| `esp32_lqr` | `LQR.cpp` | ESP32 | DC motors / L298N | LQR (state feedback) |
 
-**Install:** in the Arduino IDE, use *Sketch → Include Library → Add .ZIP
-Library…* and select the zip (or extract its contents into your Arduino
-`libraries/` folder). The stepper sketch additionally needs the standard
-**`AccelStepper`** library from the Library Manager.
+### Build / upload / monitor
+
+```bash
+pio run                      # build the default (uno) environment
+pio run -e uno_stepper       # build a specific environment
+pio run -e uno -t upload     # upload to the board
+pio device monitor           # open the serial monitor
+```
+
+(Install PlatformIO via the VS Code extension or `pip install platformio`.)
+
+---
+
+## Dependencies
+
+- Bundled in `lib/`: `I2Cdev`, `MPU6050` (with `MPU6050_6Axis_MotionApps20`),
+  `PID_v1`, `LMotorController` — no manual install needed.
+- Pulled automatically from the PlatformIO registry: **`AccelStepper`**
+  (only for `uno_stepper`, declared in `platformio.ini`).
 
 ---
 
@@ -45,7 +69,7 @@ Library…* and select the zip (or extract its contents into your Arduino
 
 | Component | Role |
 |-----------|------|
-| Arduino Uno / Nano (ESP32 for `LQR.ino`) | Sensing and control |
+| Arduino Uno (ESP32 for `esp32_lqr`) | Sensing and control |
 | MPU6050 | 6-axis IMU with on-board DMP |
 | DRV8825 (×2) + NEMA 17 (×2) | Stepper configuration |
 | L298N + DC gear motors (×2) | DC configuration |

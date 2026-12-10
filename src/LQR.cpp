@@ -1,3 +1,5 @@
+// ESP32 — DC motors (L298N), LQR state feedback on the MPU6050 DMP.
+#include <Arduino.h>
 #include <Wire.h>
 #include "I2Cdev.h"
 #include "MPU6050_6Axis_MotionApps20.h"

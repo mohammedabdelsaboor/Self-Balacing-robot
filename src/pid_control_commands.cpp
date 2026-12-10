@@ -1,3 +1,5 @@
+// Arduino Uno — DC motors (L298N), PID + serial commands.
+#include <Arduino.h>
 #include <PID_v1.h>
 #include <LMotorController.h>
 #include "I2Cdev.h"

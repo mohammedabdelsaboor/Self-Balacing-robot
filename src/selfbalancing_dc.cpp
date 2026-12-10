@@ -1,4 +1,6 @@
-// first install required libraries in .zip in  the folder Arduino IDE version 
+// Arduino Uno — DC motors (L298N), PID on the MPU6050 DMP pitch angle.
+// PlatformIO: the libraries below live in lib/.
+#include <Arduino.h>
 #include <PID_v1.h>
 #include <LMotorController.h>
 #include "I2Cdev.h"

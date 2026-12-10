@@ -1,3 +1,5 @@
+// Arduino Uno — NEMA 17 steppers (DRV8825), complementary-filter PID.
+#include <Arduino.h>
 #include <Wire.h>
 #include <MPU6050.h>
 #include <AccelStepper.h>
