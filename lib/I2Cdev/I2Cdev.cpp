@@ -48,6 +48,13 @@ THE SOFTWARE.
 #define BUFFER_LENGTH 32
 #endif
 
+// AVR provides min() as a type-agnostic macro; ESP cores use std::min, which
+// rejects the mixed int/uint8_t arguments below. Restore the macro here.
+#if defined(ESP32) || defined(ESP8266)
+#undef min
+#define min(a, b) ((a) < (b) ? (a) : (b))
+#endif
+
 #if I2CDEV_IMPLEMENTATION == I2CDEV_ARDUINO_WIRE
 
     #ifdef I2CDEV_IMPLEMENTATION_WARNINGS
